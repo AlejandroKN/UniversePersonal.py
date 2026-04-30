@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universo Orbital 3D</title>
+    
+    <!-- Tailwind CSS (Material 3 Theme config) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { 
+            theme: { extend: { colors: { 
+                surface: '#131314', 'surface-container': '#1e1f20', 'surface-container-high': '#282a2c',
+                onSurface: '#e3e3e3', onSurfaceVariant: '#c4c7c5', outlineVariant: '#444746',
+                brand: '#a8c7fa', onBrand: '#062e6f',
+            }}} 
+        }
+    </script>
+    
+    <!-- Archivo de Estilos (Módulo 3) -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="text-onSurface h-screen w-screen flex flex-col font-sans box-border bg-[#020204]">
+    
+    <div class="starfield"></div>
+    <div class="starfield starfield-2"></div>
+
+    <!-- Botón de Abrir Sidebar -->
+    <button id="btn-open-sidebar" onclick="window.toggleSidebar()" class="absolute top-4 left-4 z-[45] bg-surface-container hover:bg-surface-container-high p-2 rounded-full text-onSurface border border-outlineVariant transition-all shadow-md pointer-events-auto">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" /></svg>
+    </button>
+
+    <!-- Botón de Pausa implementado debajo de Sidebar -->
+    <button id="btn-pause-anim" onclick="window.togglePause()" class="absolute top-16 left-4 z-[45] bg-surface-container hover:bg-surface-container-high p-2 rounded-full text-onSurface border border-outlineVariant transition-all shadow-md pointer-events-auto mt-2" title="Pausar Rotación Orbital">
+        <svg id="icon-pause" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6" /></svg>
+        <svg id="icon-play" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6z"/></svg>
+    </button>
+
+    <!-- Sidebar Integrado -->
+    <div id="universo-sidebar" class="absolute left-0 top-0 bottom-0 w-80 bg-surface-container border-r border-outlineVariant transform -translate-x-full transition-transform duration-300 z-[60] flex flex-col shadow-2xl pointer-events-auto">
+        <div class="p-5 border-b border-outlineVariant flex justify-between items-center">
+            <h2 class="font-medium text-onSurface tracking-wide text-sm">Biblioteca Local</h2>
+            <button onclick="window.toggleSidebar()" class="text-onSurfaceVariant hover:text-onSurface p-1 rounded-md hover:bg-surface-container-high transition-colors">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+        <div class="flex gap-2 p-4 pb-0">
+            <button onclick="window.pywebview.api.seleccionar_carpeta()" class="flex-1 bg-brand text-onBrand text-xs font-bold py-2 rounded-md hover:bg-[#c2e7ff] transition-colors">Explorar Carpeta</button>
+        </div>
+        <div id="sidebar-lista-videos" class="flex-1 overflow-y-auto sb-scroll p-4"></div>
+    </div>
+
+    <!-- Sistema Orbital 3D Proyectado Matemáticamente -->
+    <div id="espacio-profundo" class="orbital-system relative w-full flex-1 overflow-hidden cursor-grab perspective-container">
+        
+        <!-- Líneas de Órbitas 3D Nativas -->
+        <div id="universo-3d" class="absolute top-1/2 left-1/2 w-full h-full transform-3d pointer-events-none">
+            <div id="contenedor-orbitas" class="absolute inset-0"></div>
+        </div>
+
+        <!-- Planetas Proyectados en 2D con Z-Index Dinámico -->
+        <div id="contenedor-planetas" class="absolute top-1/2 left-1/2 w-full h-full pointer-events-none">
+            <div id="planetas-nodos" class="absolute inset-0"></div>
+            
+            <!-- EL SOL (Fijo en el centro Z-Index: 5000) -->
+            <div id="el-sol" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-32 aspect-square rounded-full border-[2px] border-outlineVariant bg-surface-container-high shadow-lg flex items-center justify-center transition-all duration-700 ease-in-out overflow-hidden pointer-events-auto" style="z-index: 5000;">
+                
+                <div id="sol-placeholder" class="absolute inset-0 flex items-center justify-center group cursor-pointer" onclick="if(playlistActual.length > 0) window.reproducirSiguiente();">
+                    <div class="relative flex items-center justify-center w-12 h-12 bg-brand rounded-full transform group-hover:scale-105 transition-transform duration-300 shadow-[0_0_20px_rgba(168,199,250,0.5)]">
+                        <svg class="w-6 h-6 text-onBrand ml-1" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                    </div>
+                </div>
+
+                <!-- Reproductor -->
+                <video id="main-player" class="hidden w-full h-full object-contain bg-black" controls controlsList="nodownload"></video>
+
+                <!-- CAPA DE CONTROLES: 90% Transparente Top-Left -->
+                <div id="player-overlay" class="hidden absolute inset-0 pointer-events-none player-controls-overlay" style="z-index: 6000;">
+                    <div class="absolute top-3 left-3 flex flex-col gap-2 pointer-events-auto max-w-[80%]">
+                        
+                        <div class="flex items-center gap-2 bg-black/10 backdrop-blur-md p-1.5 rounded-xl border border-white/5 shadow-md">
+                            <button onclick="window.cerrarReproductor()" class="bg-rose-600/80 hover:bg-rose-500 text-white px-2 py-1.5 rounded-lg text-[10px] font-bold transition-colors">✖ Cerrar</button>
+                            <div class="w-px h-5 bg-white/20 mx-1"></div>
+                            
+                            <button onclick="window.reproducirAnterior()" class="w-8 h-8 rounded-full hover:bg-white/20 flex items-center justify-center text-white transition-colors">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+                            </button>
+                            <button onclick="window.togglePlayPause()" class="w-9 h-9 rounded-full bg-brand/80 hover:bg-brand flex items-center justify-center text-onBrand transition-transform active:scale-95 shadow-[0_0_10px_rgba(168,199,250,0.5)]">
+                                <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6z"/></svg>
+                            </button>
+                            <button onclick="window.reproducirSiguiente()" class="w-8 h-8 rounded-full hover:bg-white/20 flex items-center justify-center text-white transition-colors">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                            </button>
+                            <div class="w-px h-5 bg-white/20 mx-1"></div>
+                            
+                            <button id="btn-shuffle" onclick="window.toggleShuffle()" class="w-8 h-8 rounded-full flex items-center justify-center text-onSurfaceVariant hover:text-white hover:bg-white/10 transition-colors" title="Aleatorio">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+                            </button>
+                            <div class="w-px h-5 bg-white/20 mx-1"></div>
+
+                            <div class="flex items-center gap-1">
+                                <button id="btn-lvl-all" class="w-6 h-6 rounded-md font-bold text-[8px] text-brand bg-brand/20 transition-all" onclick="window.toggleNivel('all')">ALL</button>
+                                <button id="btn-lvl-1" class="w-6 h-6 rounded-md font-bold text-[9px] text-[#a8c7fa] bg-surface-container transition-all opacity-40 hover:opacity-100" onclick="window.toggleNivel(1)">1</button>
+                                <button id="btn-lvl-2" class="w-6 h-6 rounded-md font-bold text-[9px] text-[#7fcfff] bg-surface-container transition-all opacity-40 hover:opacity-100" onclick="window.toggleNivel(2)">2</button>
+                                <button id="btn-lvl-3" class="w-6 h-6 rounded-md font-bold text-[9px] text-[#6dd58c] bg-surface-container transition-all opacity-40 hover:opacity-100" onclick="window.toggleNivel(3)">3</button>
+                                <button id="btn-lvl-4" class="w-6 h-6 rounded-md font-bold text-[9px] text-[#f2b8b5] bg-surface-container transition-all opacity-40 hover:opacity-100" onclick="window.toggleNivel(4)">4</button>
+                                <button id="btn-lvl-5" class="w-6 h-6 rounded-md font-bold text-[9px] text-[#d3e3fd] bg-surface-container transition-all opacity-40 hover:opacity-100" onclick="window.toggleNivel(5)">5</button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <div id="play-counter" class="bg-black/10 backdrop-blur-sm border border-white/5 px-2 py-1 rounded text-[10px] text-brand font-bold">0/0</div>
+                            <div id="video-title" class="bg-black/10 backdrop-blur-sm border border-white/5 px-3 py-1 rounded text-xs text-white font-medium truncate max-w-sm drop-shadow-md"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Script de Animación y Lógica Principal (Módulo 4) -->
+    <script src="script.js"></script>
+</body>
+</html>
